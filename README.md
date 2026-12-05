@@ -8,7 +8,7 @@ If a travel marketing team has a fixed budget, which channels deserve more money
 
 ## Dashboard
 
-![Dashboard](dashboard.png)
+![Dashboard](dashboard.png.png)
 
 ## Key findings
 

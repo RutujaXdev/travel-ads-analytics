@@ -1,76 +1,98 @@
 # Travel Ads Performance & Budget Optimization
 
-> **Data note:** Ad spend, impressions, clicks and conversions in this project are **simulated** by a script with a fixed random seed. Booking quality (cancellations, booking value) comes from the real Kaggle *Hotel Booking Demand* dataset, and the A/B test uses the real Kaggle *Marketing A/B Testing* dataset. The numbers show what the method finds, not real campaign results from any company.
+## Project Overview
 
-## Business question
+How should a travel company allocate a fixed advertising budget across different marketing channels to maximise returns?
 
-If a travel marketing team has a fixed budget, which channels deserve more money, and what is the real return once cancellations are taken out?
+I built this project to explore that question by analysing advertising performance, booking revenue, cancellations and A/B test results.
+
+An important part of the analysis was accounting for cancellations. A booking that gets cancelled doesn't generate the same value as a completed booking, so I compared advertising returns both before and after cancellations.
 
 ## Dashboard
 
-![Dashboard](dashboard.png.png)
+![Power BI Dashboard](dashboard.png)
 
-## Key findings
+## About the Data
 
-**1. Cancellations change which channels look profitable.**
-37% of the 119,390 bookings were cancelled. Online travel agent bookings lost 42.8% of their value to cancellations, versus 19.7% for direct bookings.
+This project combines three datasets:
 
-| Channel | ROAS | Cancellation-adjusted ROAS |
-|---|---|---|
+- **Advertising data:** Simulated ad spend, impressions, clicks and conversions.
+- **Booking data:** Cancellation status and booking values from Kaggle's Hotel Booking Demand dataset.
+- **A/B testing data:** Kaggle's Marketing A/B Testing dataset.
+
+Advertising performance data is simulated, and the results represent an analytical exercise rather than actual company performance.
+
+## Key Findings
+
+| Channel | ROAS | ROAS After Cancellations |
+|---|---:|---:|
 | Brand/Direct | 3.08 | 2.47 |
 | Bing Search | 2.71 | 1.55 |
 | Google Search | 2.13 | 1.22 |
 | Meta | 0.90 | 0.63 |
 | Display | 0.74 | 0.26 |
 
-Google Search looks comfortably profitable until cancellations are counted, when it is barely above break-even. Display returns about a quarter of what is spent.
+**What the analysis revealed:**
 
-**2. The new ad beat the control.**
-On 588,101 users, the ad group converted at 2.56% versus 1.79% for the PSA control: +0.77 percentage points (43% relative), 95% CI 0.60 to 0.94 pp, p < 0.001 (z-test and chi-square agree). The control group (23,524 users) was above the 12,474 needed to detect a 0.5 pp lift at 80% power.
+- Google Search appeared profitable before cancellations, but its post-cancellation ROAS dropped to 1.22.
+- Display performed poorly, generating only 0.26 in revenue for every 1 spent after cancellations.
+- Reallocating budget from Meta and Display towards Bing and Google increased post-cancellation revenue by approximately 3% in the model, while keeping the total budget unchanged.
+- In the A/B test, the ad group recorded a 2.56% conversion rate compared with 1.79% for the control group (p < 0.001).
 
-**3. Reallocating the same budget raises adjusted revenue by about 3%.**
-Moving spend from Meta and Display (each cut by 50%) to Bing (+70%) and Google (+8.5%) lifts cancellation-adjusted revenue by 3.1% with the total budget unchanged. The result stays between 2.9% and 3.8% when the fitted curves are varied by two standard errors.
+## Tools & Methodology
 
-After the move, the marginal ROAS of Google and Bing is about 0.88, below 1. The last unit of spend there returns less than it costs, so reducing total spend would be the next thing to test.
+- **SQL (PostgreSQL):** Data cleaning, transformations, booking analysis and channel-level performance calculations.
+- **Python:** Data processing, statistical A/B testing and budget optimization modelling.
+- **Power BI:** Interactive dashboard for analysing advertising performance, cancellations and channel returns.
 
-## Method
+## Assumptions & Limitations
 
-1. **Funnel and channel analysis (SQL):** impressions, clicks, bookings, CPA, ROAS, and ROAS adjusted for cancelled booking value.
-2. **A/B test (Python):** two-proportion z-test, chi-square, confidence interval, power calculation, and an exposure analysis.
-3. **Budget model (Python):** a log-log regression per channel (controlling for month and weekend) gives a diminishing-returns exponent. A greedy allocator then spreads the same budget to equalise marginal returns, with each channel limited to 0.5x to 2x of current spend and Brand/Direct capped at 1.0x.
-4. **Dashboard (Power BI):** one page for account managers.
+- Advertising spend, impressions, clicks and conversions are simulated.
+- I mapped booking types to advertising channels based on my own assumptions.
+- A 15% commission rate was assumed to estimate revenue.
+- Budget allocation was restricted to between 0.5x and 2x of the original channel budgets. Brand/Direct budget increases were not permitted.
+- Display and Meta estimates have lower reliability.
+- Random assignment of the A/B test groups could not be independently verified.
 
-## Assumptions and limitations
+These assumptions should be considered when interpreting the results. The analysis demonstrates a modelling approach, not a validated real-world advertising strategy.
 
-- Spend, clicks and conversions are simulated. The diminishing-returns shape was built into the simulation, so the model recovers it by design. The method is what this project shows.
-- Each ad channel borrows its booking quality from a real booking segment (Google and Bing from Online TA, Meta from Offline TA/TO, Display from Groups, Brand/Direct from Direct). This mapping is an assumption.
-- Revenue is a 15% commission on booking value (assumed). Customer lifetime value is not included.
-- The A/B groups are split 96/4. I assumed random assignment but could not verify it. The dataset has no ad cost, so profit per conversion cannot be calculated.
-- The exposure table (conversion rate by ads seen) is correlation, not causation.
-- Display and Meta have weak curve fits (R² of 0.30 and 0.44), so their cuts are less certain.
-- The 0.5x to 2x limits strongly shape the recommendation. A real team would set them from business knowledge.
+## How to Run
 
-## How to reproduce
+1. Create a PostgreSQL database named `travel_ads`.
+2. Install the required Python packages:
 
-1. Install PostgreSQL and create a database called `travel_ads`.
-2. Install the packages: `pip install pandas numpy sqlalchemy psycopg2-binary scipy statsmodels`
-3. Download *Hotel Booking Demand* and *Marketing A/B Testing* from Kaggle.
-4. Replace `YOUR_PASSWORD` in each script with your own Postgres password.
-5. Run in this order:
-   1. `scripts/load_bookings.py`
-   2. `sql/01_clean_bookings.sql`
-   3. `scripts/create_campaigns.py`
-   4. `sql/03_channel_performance.sql`
-   5. `scripts/load_ab.py`
-   6. `sql/04_ab_summary.sql`
-   7. `scripts/ab_test.py`
-   8. `scripts/budget_model.py`
-6. Open `dashboard/travel_ads_dashboard.pbix` in Power BI Desktop and connect it to `travel_ads`. (`sql/02_channel_summary.sql` is an optional exploration query.)
+   ```bash
+   pip install pandas numpy sqlalchemy psycopg2-binary scipy statsmodels
+   ```
 
-## Tools
+3. Download the required datasets from Kaggle:
+   - Hotel Booking Demand
+   - Marketing A/B Testing
 
-Python (pandas, numpy, scipy, statsmodels), PostgreSQL, SQL, Power BI.
+4. Configure your PostgreSQL connection credentials in the Python files. Avoid committing passwords or other credentials to GitHub.
 
-## About
+5. Run the scripts and SQL files in the following order:
 
-Built by Rutuja Kulkarni
+   ```text
+   load_bookings.py
+   01_clean_bookings.sql
+   create_campaigns.py
+   03_channel_performance.sql
+   load_ab.py
+   04_ab_summary.sql
+   ab_test.py
+   budget_model.py
+   ```
+
+6. Open `travel_ads_dashboard.pbix` in Power BI Desktop.
+
+## Future Improvements
+
+- Incorporate more reliable channel-level conversion and attribution data.
+- Test alternative budget allocation strategies.
+- Account for uncertainty in channel performance estimates.
+- Validate A/B test group assignment and experiment design.
+
+---
+
+**Built by Rutuja Kulkarni**
